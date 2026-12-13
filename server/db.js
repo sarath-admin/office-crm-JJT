@@ -3,6 +3,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { loadEnv } = require('./crypto');
+const supabase = require('./supabase');
 
 loadEnv();
 
@@ -47,6 +48,10 @@ function runMigrations() {
 }
 
 runMigrations();
+if (supabase.isConfigured()) {
+  console.log('[Supabase] Connected — syncing local data to Supabase...');
+  supabase.syncAllFromSqlite(db);
+}
 
 function all(sql, params = []) {
   return db.prepare(sql).all(...params);
@@ -57,7 +62,9 @@ function get(sql, params = []) {
 }
 
 function run(sql, params = []) {
-  return db.prepare(sql).run(...params);
+  const result = db.prepare(sql).run(...params);
+  supabase.scheduleSync(db);
+  return result;
 }
 
 function getTodayDateStr() {
